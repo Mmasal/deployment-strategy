@@ -1,0 +1,119 @@
+version: '3.8'
+
+services:
+
+  # 🧩 Eureka Server
+  eureka-server:
+    build: "./eureka-server (1)/eureka-server"
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+
+  # 🧩 API Gateway
+  api-gateway:
+    build: "./api-gateway (1)/api-gateway"
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment: # <-- Overrides localhost to point to the docker container
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - microservices-net
+
+  # 🧩 Inventory Service
+  inventory-service:
+    build: "./inventory-service"
+    container_name: inventory-service
+    ports:
+      - "8082:8082"
+    environment: # <-- Points to Eureka and the MySQL container
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/microservices_db?createDatabaseIfNotExist=true
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  # 🧩 Order Service
+  order-service:
+    build: "./order-service (1)/order-service"
+    container_name: order-service
+    ports:
+      - "8083:8083"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/microservices_db?createDatabaseIfNotExist=true
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  # 🧩 Product Service
+  product-service:
+    build: "./product-service"
+    container_name: product-service
+    ports:
+      - "8081:8081"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/microservices_db?createDatabaseIfNotExist=true
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  # 🧩 Payment Service
+  payment-service:
+    build: "./payment-service (1)/payment-service"
+    container_name: payment-service
+    ports:
+      - "8084:8084"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-db:3306/microservices_db?createDatabaseIfNotExist=true
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql-db:
+        condition: service_healthy
+    networks:
+      - microservices-net
+
+  # 🧩 MySQL Database
+  mysql-db:
+    image: mysql:8
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: microservices_db
+    ports:
+      - "3307:3306"
+    networks:
+      - microservices-net
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # FIXED: Added username and password to the ping command
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  microservices-net:
+
+volumes:
+  mysql_data:
